@@ -40,7 +40,11 @@ abstract: >
     learning.
 
 keywords: "cross-situational word learning; model comparison; language learning; computational modeling"
-wordcount: "X"
+# Introduction through Discussion, figure and table captions included; abstract,
+# tables, references and appendices excluded. Counted from the 2026-12-05
+# render (pdftotext, ~7,750 tokens with letters, ~250 of them in table cells),
+# rounded to the nearest 100: update after major text changes.
+wordcount: "7,500"
 
 bibliography: refs.bib
 csl: apa7.csl
@@ -80,8 +84,11 @@ library(kableExtra)
 library(here)
 # XSLmodels pinned to the commit the v05 fits used (fits/v05/XSLMODELS_COMMIT),
 # installed privately by fits/v05/install_pinned_xslmodels.sh. (tilles was
-# refit at a later commit, fits/v05/tilles/; the documents only read its stored
+# refit at b44b9fa, fits/v05/tilles/, and R-W and the softmax error-driven
+# models at 081015c, fits/v05/rwkf/; the documents only read their stored
 # fits, so this library is used just for datasets and model metadata.)
+# e70c10c is a development commit after the 0.4.0 release, and its DESCRIPTION
+# still says 0.4.0, hence the check below (not the CRAN 0.5.0 release).
 .libPaths(c(here("fits/v05/Rlib"), .libPaths()))
 library(XSLmodels)
 stopifnot(as.character(packageVersion("XSLmodels")) == "0.4.0")
@@ -133,7 +140,7 @@ A separate concern is that the experiments these models are usually evaluated on
 A typical adult study presents on the order of a dozen unambiguously referential nonce words, each repeated a handful of times, to English-speaking undergraduates over a few minutes.
 Naturalistic input looks very different: word-referent co-occurrences in parent-child interaction are sparse, noisy, massively unbalanced in frequency, and only sometimes about anything present in the immediate scene [@Frank2009; @Medina2011].
 A model that captures the fine structure of laboratory performance need not recover word meanings from corpus data, and vice versa.
-We therefore also ask how the same models fare when run on transcribed parent-child interaction and scored against a gold-standard lexicon, both at their laboratory-fitted parameters and when re-fit to the corpora.
+We therefore also ask how the same models fare when run on transcribed parent-child interaction and scored against a gold-standard lexicon, both at default parameter values and when re-fit to the corpora.
 
 
 Thus, the goal of our current study is to test the ability of a range of cross-situational word learning models in accounting for a wide range of experimental data.
@@ -151,7 +158,8 @@ All of the models, datasets, and fitting procedures are released as an open-sour
 Our goal is to fit a set of models to a set of datasets; members of each of these sets are listed below.
 Each model is typically defined as a function that takes input data and a group of parameter values (often between 2--4) and then can be evaluated on test trials (typically multi-alternative forced choice test). 
 Each model then returns predictions on each test trial, which can be scored against the "correct" (intended by the design) answer and averaged to produce an analogue to human performance. 
-Our primary outcome measure is the correlation between each model's performance for each item in a specific experimental condition and item-level human performance on that same experimental condition. 
+Our primary outcome measure is the squared error between each model's accuracy on each item of an experimental condition and human accuracy on that item, summed over the condition's items and averaged over conditions weighted by their number of participants: the same weighted sum of squared errors (SSE) that the fits minimize (see below).
+We rank the models by this SSE under cross-validation (Table 1), and also report the item-level correlation between model and human accuracy.
 
 Although input data and test trials are features of specific experimental tests, each model has parameters that must be specified. 
 Typically the settings of these parameters are critical to the predictive performance of the model. 
@@ -165,7 +173,9 @@ First, we optimize each model's parameters on 80% of data and evaluate on the re
 Second, in the *group fit* regime, we fit each model to all conditions and datasets and evaluate across all data.
 Though slightly overfit, this evaluation allows us to make the best test of generalization to other experiments from the literature.
 
-All models, datasets, and fitting procedures are implemented in the open-source R package \texttt{XSLmodels}[^pkg], and every fit reported here was produced with version 0.4.0 of that package.
+All models, datasets, and fitting procedures are implemented in the open-source R package \texttt{XSLmodels}[^pkg].
+The fits reported here were run with development versions of the package between its 0.4.0 and 0.5.0 releases: commit e70c10c for most models, b44b9fa for the TF model, and 081015c for R-W and the error-driven models with a softmax choice rule (R-W-S, R-W-D, KF-F, and Base-S).
+These commits compute the same predictions as release 0.5.0 (on CRAN) for every model except TF and R-W, whose corrections are in 0.5.0 and in the commits we fit those two models with (see their descriptions below); the package's other changes up to 0.5.0 add options, models, and datasets, set its default fitting bounds to the ones used here, and restructure the code of the FU family without changing its results.
 Porting the models from the research code behind an earlier conference report of this comparison <!-- ToDo (revision): cite the CogSci 2024 proceedings paper once it's in refs.bib --> surfaced several implementation errors, which we corrected, so some results here differ from that report.
 Most consequentially, the routine shared by the familiarity- and uncertainty-biased family for seeding initial associations to newly familiar words and objects placed those values in the wrong cells whenever some object had not yet been seen; this affected FU and all of its variants.
 In addition, the guess-and-test model never discarded a hypothesis once formed (its disconfirmation step was unreachable), the probabilistic associative model's test-time accuracy was not normalized over referents, and the Bayesian decay model's choice rule normalized over words rather than over referents.
@@ -260,8 +270,8 @@ We also test three variations of the FU model that use only a subset of the mech
 The *strength model* lacks the uncertainty bias term, and thus only implements a bias for familiar (i.e., already-strong) associations, with learning rate ($\chi$) and decay ($\alpha$) parameters.
 
 The *uncertainty model* lacks the strength bias term, and thus only implements a bias for stimuli with uncertain (high-entropy) associations.
-The *novelty model* also lacks the strength bias term, and substitutes novelty for the entropy terms (e.g., 1/(frequency(*w*)+1) instead of $H(w)$).
-These models have all three parameters of the original FU model, and operate in the same way as that model at test. <!--, although $\chi$ and $\beta$ likely trade off.-->
+The *novelty model* keeps the strength bias term, but substitutes novelty for the entropy terms (e.g., 1/(frequency(*w*)+1) instead of $H(w)$).
+The uncertainty and novelty models have all three parameters of the original FU model ($\chi$, $\lambda$, and $\alpha$), and all three reduced models operate in the same way as FU at test. <!--, although $\chi$ and $\beta$ likely trade off.-->
 
 
 ### Bayesian Decay Model (BD)
@@ -412,7 +422,10 @@ Two conditions from @Kachergis2013nat share the 1x3 design, with one word and th
 Because v215's test foils are not in the dataset, the models are scored on it as an 18-alternative test; its accuracy (`r sub("^0", "", sprintf("%.2f", mean(xsl_datasets[[match("215", sapply(xsl_datasets, \(d) d$label))]]$accuracy)))`, against `r sub("^0", "", sprintf("%.2f", mean(xsl_datasets[[match("222", sapply(xsl_datasets, \(d) d$label))]]$accuracy)))` for v222) is therefore beyond what any model predicts, and v215 is the hardest condition overall (Appendix B).
 <!-- ToDo (revision): rescore or refit v215 once its 4AFC test is encoded (XSLmodels issue #44). -->
 
-[^2]: Information about the dataset: [https://osf.io/REDACTED](https://osf.io/s2aty/?view_only=c91c852f00b847e0a71d5f4deaf7b7a5)
+[^2]: Information about the dataset: \url{https://osf.io/s2aty/?view_only=c91c852f00b847e0a71d5f4deaf7b7a5}
+<!-- ToDo (revision): this and the Discussion's OSF link are the anonymous view-only link; switch both to the public https://osf.io/s2aty/ once the project is public. -->
+
+
 
 ### Naturalistic Corpora
 
@@ -557,7 +570,7 @@ kable(tab1, "latex", booktabs = TRUE, escape = FALSE, align = "llrrcrr",
 ```
 
 <!--How related are these models?-->
-Table 2 shows the correlations between model predictions made using the group-optimized parameters, with the strongest correlation per row in bold. 
+Table 2 shows the correlations between the models' cross-validated item-level predictions (each condition predicted at parameters fit to the other four folds, as for CV SSE in Table 1), with the strongest correlation per row in bold.
 
 
 ```{r model-cors-table, results="asis"}
@@ -573,7 +586,7 @@ diag(mod_cors) = "-"
 #tab3 <- mod_cors[2:nrow(mod_cors),1:(ncol(mod_cors)-1)]
 
 #print(tab3, type="latex", comment = F, include.rownames = T, table.placement = "H")
-kable(mod_cors, "latex", booktabs = T, escape=F, digits = 2, caption="Correlations of models' predictions.") %>%
+kable(mod_cors, "latex", booktabs = T, escape=F, digits = 2, caption="Correlations of models' cross-validated item-level predictions.") %>%
   kable_styling(latex_options = "scale_down") 
 ```
 
@@ -711,6 +724,8 @@ divs <- mw %>% select(condnum, Condition, kachergis, fazly, kachergis_sampling) 
 
 ## Corpus Results
 
+<!-- ToDo (revision): the corpus results predate the v05 refit and need rerunning (fits/corpus_results.RData, 2026-09-13). (1) Table 4 has only 15 rows: 13 of the 23 lab models plus FGT and FGT-RSA. (2) Its R-W is the pre-fix rescorla_wagner() (XSLmodels 97da351 came later). (3) The lab-vs-corpus rank correlation (rho = .59 over 13 models; rank_compare) uses round-1 lab SSEs and ranks, not Table 1's. (4) "FUs, the single best-fitting lab model" is the round-1 ranking; re-check it against Table 1. Until then, the Introduction promises only default and corpus-fitted parameters, not laboratory-fitted ones. -->
+
 ```{r corpus-results}
 # From fits/corpus_results.R, which reshapes the XSLmodels package's own
 # naturalistic-corpus comparison (tests/bakeoff_comparison/corpus_gold_*.R;
@@ -827,7 +842,7 @@ First, there are many other models that we have not yet implemented [e.g., @mcmu
 Moreover, this dataset represents performance from a fairly homogeneous sample: English-speaking US college students. 
 Future work should aim to include not only more models, but a more broadly diverse sample, both in terms of language background and age.
 The small number of generalization experiments run here suggest that parameters fitted to adult experimental conditions do not generalize well to developmental experiments: future research should gather a larger set of developmental data and re-fit these models with cross-validation.
-We invite other researchers to contribute datasets and model implementations for future, larger-scale comparisons: data, model code, and fitting procedures will be open-sourced and available on [OSF](https://osf.io/s2aty/?view_only=c91c852f00b847e0a71d5f4deaf7b7a5), as well as through an R package \texttt{XSLmodels} which we invite other to contribute to.
+We invite other researchers to contribute datasets and model implementations for future, larger-scale comparisons: data, model code, and fitting procedures will be open-sourced and available on [OSF](https://osf.io/s2aty/?view_only=c91c852f00b847e0a71d5f4deaf7b7a5), as well as through an R package \texttt{XSLmodels} which we invite others to contribute to.
 
 In summary, we have shown not only how a large model comparison can help rank models from most to least able to account for human data, but also how such comparisons can identify models that mimic each other, as well as identifying experimental designs that might aid in distinguishing models.
 Future work should extend this comparison to cross-situational word learning models and extant datasets beyond those tested here, and design novel experiments designed to distinguish these models.
