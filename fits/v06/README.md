@@ -129,3 +129,17 @@ runs in about a minute. The findings are in `clusters/CLUSTERS.md`.
     - which models can mimic which, within human sampling noise;
     - how close each model can get to humans;
     - which human qualitative patterns each model can produce.
+
+## robustness/ (2026-12-05)
+
+Three cheap checks of the v05 ranking (Table 1), with no refitting: dropping
+the 12 filtering conditions or weighting conditions equally, adding a common
+lapse rate, and scoring stochastic models per learner. `run_robustness.sh`
+reruns every model at its stored v05 parameters and runs `analyse.R`. The
+findings are in `robustness/RESULTS.md`.
+
+- The top tier (PA, FU-G, FUs) holds under every check.
+- "Hypothesis testing is worst" does not hold. PbV and GnT's error is mostly
+  an artifact of Luce choice on the summed matrix: it predicts 1.000 on every
+  filt* item. Scored per learner, their CV SSE falls from about 2.07 to .84
+  and .89, ranks 16 and 18 of 24.

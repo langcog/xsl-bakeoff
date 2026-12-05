@@ -1,0 +1,27 @@
+kachergis_sampling   empty rows 0.000; median objects with positive strength per non-empty row 18
+trueswell2012        empty rows 0.000; median objects with positive strength per non-empty row 1
+guess-and-test       empty rows 0.000; median objects with positive strength per non-empty row 18
+pursuit              empty rows 0.000; median objects with positive strength per non-empty row 18
+softmax_rl           empty rows 0.284; median objects with positive strength per non-empty row 1
+minerva2             empty rows 0.000; median objects with positive strength per non-empty row 18
+# A tibble: 18 × 5
+   Model              set             human summed per_learner
+   <chr>              <chr>           <dbl>  <dbl>       <dbl>
+ 1 guess-and-test     211-214 4AFC    0.668  0.848       0.518
+ 2 guess-and-test     filt*           0.504  1.000       0.521
+ 3 guess-and-test     no test display 0.409  0.408       0.380
+ 4 kachergis_sampling 211-214 4AFC    0.668  0.783       0.737
+ 5 kachergis_sampling filt*           0.504  0.531       0.473
+ 6 kachergis_sampling no test display 0.409  0.361       0.362
+ 7 minerva2           211-214 4AFC    0.668  0.741       0.702
+ 8 minerva2           filt*           0.504  0.634       0.577
+ 9 minerva2           no test display 0.409  0.322       0.312
+10 pursuit            211-214 4AFC    0.668  0.841       0.756
+11 pursuit            filt*           0.504  0.560       0.482
+12 pursuit            no test display 0.409  0.436       0.535
+13 softmax_rl         211-214 4AFC    0.668  0.784       0.421
+14 softmax_rl         filt*           0.504  0.880       0.412
+15 softmax_rl         no test display 0.409  0.376       0.223
+16 trueswell2012      211-214 4AFC    0.668  0.860       0.482
+17 trueswell2012      filt*           0.504  1           0.545
+18 trueswell2012      no test display 0.409  0.429       0.342
