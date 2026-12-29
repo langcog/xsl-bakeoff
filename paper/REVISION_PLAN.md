@@ -398,8 +398,15 @@ adds `xslControl(scoring = "per_learner")`.
   The Discussion reports the summed result (GnT, PbV last) as the comparison.
 - Results gained a paired bootstrap over conditions for FUs vs PA and GnT/PbV vs PA/FUs
   (part of item 19, D2).
-- **Still on the summed fits, and labelled so in the text:** Table 3 (generalization) and
-  Appendix C (recovery). See item 38.
+- **Table 3 (generalization) rescored per learner, 2026-12-29:**
+  `fits/v06/perlearner/generalize_perlearner.R`. Mean ranks of 24, summed -> per learner:
+  GnT 23 -> 2, RL 14 -> 3, PbV 24 -> 10, M2 8 -> 11, FUs 11 -> 12, Pur 20 -> 15.
+  - CV error vs mean rank is now rho = -.45 (was -.02), or -.30 without Base, KF and R-W:
+    if anything, better-fitting models generalize worse. The text says so.
+  - Unchanged: every model overestimates the infants and the 2- to 5-year-olds. RL comes
+    closest on Vlach & DeBrock (error .13).
+- **Still on the summed fits, and labelled so in the text:** Appendix C (recovery). See
+  item 38.
 
 **Before submission (the numbers now in the paper are provisional until then):**
 
@@ -412,8 +419,8 @@ adds `xslControl(scoring = "per_learner")`.
     parameters differ from its other folds', so the searches may not have converged. RL's
     learning rate and FUs' B are at or near their upper bounds.
 38. ❌ **Redo the analyses that use these six models' old fits:** choice level (item 22),
-    noise-ceiling table (item 20), recovery (item 23; including PbV's unidentifiable
-    alpha), generalization to held-out data, and the appendix's per-condition misfit text.
+    noise-ceiling table (item 20), and recovery (item 23; including PbV's unidentifiable
+    alpha). Done 2026-12-29: generalization (Table 3) and the per-condition misfit text.
 
 ---
 

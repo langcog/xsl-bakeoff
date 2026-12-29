@@ -635,8 +635,10 @@ gfd %>%
 # v05 generalization (fits/v05/generalize.R; run_generalize.sh): every model
 # at its v05 group-fit parameters, NOT refit, on data held out of the 47
 # fitting conditions. Each model is scored with the library its fits used
-# (fits/v05/extras/common.R's model_lib(); meta$libs).
-load(here("fits/v05/generalization/generalization.Rdata"))  # gen_items, gen_cond, gen_summary, meta
+# (fits/v05/extras/common.R's model_lib(); meta$libs). The six stochastic
+# models are scored per learner, at the per-learner refit's parameters
+# (fits/v06/perlearner/generalize_perlearner.R).
+load(here("fits/v06/perlearner/generalization/generalization.Rdata"))  # gen_items, gen_cond, gen_summary, meta
 gen_cols <- c(Medina = "medina2011_rmse",
               `Benitez adults` = "benitez2020 adults_mse", `Benitez children` = "benitez2020 children_mse",
               `Initial acc.` = "kachergis_initial_accuracy_mse",
@@ -659,6 +661,8 @@ f2g <- \(x) sub("^(-?)0\\.", "\\1.", sprintf("%.2f", x))
 # does fitting the 47 conditions well predict generalizing well?
 cv_gen_rho <- with(filter(gen_wide, !is.na(cv_mse)), cor(rank(cv_mse), mean_rank, method = "spearman"))
 counting <- c("baseline", "rescorla-wagner", "kalman_filter")
+cv_gen_rho_nc <- with(filter(gen_wide, !is.na(cv_mse), !model %in% counting), cor(rank(cv_mse), mean_rank, method = "spearman"))
+gen_rank_of <- \(m) which(gen_wide$model == m)
 # condition-mean sets: human vs. the range of model means
 cm <- gen_cond %>% filter(level == "mean", model != "fazlyt") %>%
   group_by(set, condition) %>%
@@ -670,17 +674,17 @@ ben_r <- gen_summary %>% filter(model != "fazlyt") %>% select(`benitez2020 adult
 
 To test whether the fitted models generalize, we ran each model at its group-fit parameters -- without refitting -- on `r n_distinct(gen_cond$set)` further experiments, none of which is among the `r nConds` fitting conditions.
 They are scored at three levels, depending on what the original studies report.
-In this section only, the six stochastic models are run at parameters fit with the choice rule applied to the simulated learners' summed associations, and are scored the same way, rather than as in Table 1.
-<!-- ToDo (revision, R4.7 item 38): rerun fits/v05/generalize.R for the six stochastic models at the per-learner parameters with per-learner scoring, then delete the sentence above. gen_summary's cv_mse (used for cv_gen_rho) is also from their summed fits. -->
+As in Table 1, each of a stochastic model's simulated learners is tested individually.
 *Learning trajectories*: @Medina2011 had adults guess a referent on every trial and reported the proportion of correct guesses in each of five blocks, in four conditions that varied when the informative trials occurred; a model's analogue is its probability of choosing the correct referent among the trial's objects, given what it learned on earlier trials.
 *Item-level accuracy*: @Benitez2020 compared massed, interleaved, and unstructured naming schedules in children and adults (8 words, 2AFC test; `r length(benitez2020)` conditions), and an unpublished experiment of ours (Kachergis, Grimmick, & Gureckis) varied how many words were first shown with an object other than their eventual referent (2 conditions).
 *Condition means*: @Koehne2013 (four orders in which adults met each word's two referents), @Suanda2014 (contextual diversity in 6-year-olds), @Smith2008vg (12- and 14-month-old infants, 6 words), and @Vlach2017dax (spaced and massed repetitions in 2- to 5-year-olds).
 Table 3 gives each model's error on each experiment: RMSE across blocks or items for the first two levels, and the absolute difference from the human mean (averaged over conditions) for the third.
 
 **No model generalizes best across the board, and fitting the 47 conditions well does not predict generalizing well.**
-The models' mean ranks across the eight columns of Table 3 are essentially unrelated to their cross-validated fit (Spearman $\rho$ = `r f2g(cv_gen_rho)`).
-Three of the four best mean ranks belong to the models that reduce to counting co-occurrences -- KF, the baseline, and R-W -- mainly because they are among the closest to the adults of @Koehne2013 and of the initial-accuracy experiment, but they are among the worst on the @Medina2011 trajectories (RMSE = `r f2g(val_of("baseline", "Medina"))`, against `r f2g(min(gen_wide$Medina))` for the best models, `r listify(best_in("Medina", 3))`).
-The models that fit the 47 conditions best are middling: `r abbr_of(models$Model[1])`, the best cross-validated model, ranks `r which(gen_wide$model == models$Model[1])` of `r nrow(gen_wide)` on average.
+If anything, models that fit better have worse mean ranks across the eight columns of Table 3 (Spearman $\rho$ between CV error and mean rank = $`r f2g(cv_gen_rho)`$), though the relation is weaker ($\rho$ = $`r f2g(cv_gen_rho_nc)`$) without the models that reduce to counting co-occurrences.
+Those models -- KF, the baseline, and R-W -- fit poorly but hold `r c("none", "one", "two", "three")[sum(match(counting, gen_wide$model) <= 5) + 1]` of the five best mean ranks, mainly because they are among the closest to the adults of @Koehne2013 and of the initial-accuracy experiment, but they are among the worst on the @Medina2011 trajectories (RMSE = `r f2g(val_of("baseline", "Medina"))`, against `r f2g(min(gen_wide$Medina))` for the best models, `r listify(best_in("Medina", 3))`).
+Most of the models that fit the 47 conditions best are middling: `r abbr_of(models$Model[1])`, the best cross-validated model, ranks `r gen_rank_of(models$Model[1])` of `r nrow(gen_wide)` on average, and `r abbr_of(models$Model[2])` ranks `r gen_rank_of(models$Model[2])`.
+The exception is GnT, which is among the best on both counts: it ranks `r gen_rank_of("guess-and-test")` here, with one of the lowest errors on the @Medina2011 trajectories, the kind of trial-by-trial guessing it was proposed to explain.
 No model captures which items were easy in the @Benitez2020 data: no model's item-level correlation with either age group exceeds `r f2g(max(ben_r, na.rm = TRUE))`, and most are near zero.
 
 **The models consistently overestimate young learners.**

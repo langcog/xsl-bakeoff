@@ -177,3 +177,25 @@ are the optimizer's best values; refit ones are re-simulated at the optimum.
   B (group 14.9, bound 15).
 - These fits predate the corrections to conditions 204, 224 and 225
   (XSLmodels PR #50), as do the v05 fits they are compared with.
+
+### Generalization, scored per learner (2026-12-29)
+
+`generalize_perlearner.R` reruns the v05 generalization test (`fits/v05/generalize.R`,
+the paper's Table 3) for the six models at the refit's group parameters, with
+`xslControl(scoring = "per_learner")`. Output: `generalization/`; the
+deterministic models' rows come from `fits/v05/generalization/`.
+
+- Library: `Rlib`, XSLmodels master 8a487f0 (`XSLMODELS_COMMIT`), which has the
+  `scoring` option. The refit above used e70c10c; the six models give the same
+  results in both.
+- The held-out data and summary code were split out of `fits/v05/generalize.R`
+  into `fits/v05/generalize_data.R`, and reproduce the stored v05 summary.
+- `--validate` (summed scoring at the v05 parameters) reproduces the stored item
+  and mean sets exactly. The stored Medina values came from a draft of the v05
+  script that also ran the model for words not yet heard. Adding those runs
+  reproduces them exactly; without them they differ by up to .044 per block,
+  from different random draws. (FUs was checked with those runs in the v05
+  library only: 8a487f0 stops with an error when `uncfam_sampling()` is trained
+  on a single word.)
+- Mean rank over Table 3's eight columns, of 24, summed -> per learner: GnT
+  23 -> 2, RL 14 -> 3, PbV 24 -> 10, M2 8 -> 11, FUs 11 -> 12, Pur 20 -> 15.
