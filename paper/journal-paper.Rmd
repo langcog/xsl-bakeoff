@@ -31,8 +31,10 @@ abstract: >
     reinforcement-learning, and episodic-memory accounts, on a dataset of 47
     experimental conditions with a total of 1,609 adult participants.
     Using cross-validation, we find that a small group of associative models
-    fit best, that error-driven models do so only with a choice rule sensitive
-    to the scale of the learned associations, and that simulation-based model
+    fit best but that hypothesis-testing models come close when each simulated
+    learner is tested individually, that error-driven models fit well only with
+    a choice rule sensitive to the scale of the learned associations, and that
+    simulation-based model
     and parameter recovery can tell most of these mechanisms apart.
     Finally, we test the models' ability to generalize to seven held-out
     experiments, including developmental data: fitting well does not predict
@@ -93,7 +95,8 @@ library(here)
 library(XSLmodels)
 stopifnot(as.character(packageVersion("XSLmodels")) == "0.4.0")
 # group + CV fits (gfd, group_fits, cv_group_fits, cvg, FITS_META): the v05
-# refit in fits/v05/adults/
+# refit in fits/v05/adults/, with the six stochastic models' per-learner refit
+# from fits/v06/perlearner/
 source(here("paper/load_fits.R"))
 ```
 
@@ -166,7 +169,9 @@ Typically the settings of these parameters are critical to the predictive perfor
 Hence, to ensure a fair comparison between models, these parameters must be fit to data. 
 In all cases, we optimize parameter values to minimize the sum of squared error (SSE) between model and human performance, weighting the contribution of each condition's SSE by the number of participants in that condition.
 We optimize parameters using differential evolution via the DEoptim R package [@DEoptim].
-For the stochastic models, each parameter setting was evaluated using a simulated sample of 200 learners.
+For the six stochastic models (FUs, PbV, GnT, Pur, RL, and M2), each parameter setting was evaluated using a simulated sample of 200 learners.
+As in the experiments, each simulated learner is tested individually: its choice probabilities are computed from its own learned associations (a learner with no association to any of the alternatives guesses), and the model's prediction is the average of these probabilities over learners.
+The alternative of applying the choice rule once, to associations summed over learners, gives more weight to learners with stronger associations and none to learners who would have to guess; as we show below, this matters a great deal for the hypothesis-testing models.
 
 We conducted two evaluations of models. 
 First, we optimize each model's parameters on 80% of data and evaluate on the remaining 20% (5-fold cross-validation).
@@ -175,7 +180,7 @@ Though slightly overfit, this evaluation allows us to make the best test of gene
 
 All models, datasets, and fitting procedures are implemented in the open-source R package \texttt{XSLmodels}[^pkg].
 The fits reported here were run with development versions of the package between its 0.4.0 and 0.5.0 releases: commit e70c10c for most models, b44b9fa for the TF model, and 081015c for R-W and the error-driven models with a softmax choice rule (R-W-S, R-W-D, KF-F, and Base-S).
-These commits compute the same predictions as release 0.5.0 (on CRAN) for every model except TF and R-W, whose corrections are in 0.5.0 and in the commits we fit those two models with (see their descriptions below); the package's other changes up to 0.5.0 add options, models, and datasets, set its default fitting bounds to the ones used here, and restructure the code of the FU family without changing its results.
+These commits compute the same predictions as release 0.5.0 (on CRAN) for every model except TF and R-W, whose corrections are in 0.5.0 and in the commits we fit those two models with (see their descriptions below); the six stochastic models were fit at e70c10c with the individual-learner scoring described above, which release 0.5.0 does not include (its predictions apply choice to the summed associations); the package's other changes up to 0.5.0 add options, models, and datasets, set its default fitting bounds to the ones used here, and restructure the code of the FU family without changing its results.
 Porting the models from the research code behind an earlier conference report of this comparison <!-- ToDo (revision): cite the CogSci 2024 proceedings paper once it's in refs.bib --> surfaced several implementation errors, which we corrected, so some results here differ from that report.
 Most consequentially, the routine shared by the familiarity- and uncertainty-biased family for seeding initial associations to newly familiar words and objects placed those values in the wrong cells whenever some object had not yet been seen; this affected FU and all of its variants.
 In addition, the guess-and-test model never discarded a hypothesis once formed (its disconfirmation step was unreachable), the probabilistic associative model's test-time accuracy was not normalized over referents, and the Bayesian decay model's choice rule normalized over words rather than over referents.
@@ -510,6 +515,20 @@ better <- filter(models, cv < b_row$cv - TOL)$abbr
 near   <- filter(models, abs(cv - b_row$cv) <= TOL)$abbr
 worse  <- filter(models, cv > b_row$cv + TOL)$abbr
 item_top <- abbr_of(item_sse$Model[1:2])
+# paired bootstrap over conditions: difference in CV SSE between two models
+# (a - b) with a 95% percentile interval; same resamples for every pair
+cond_sse <- cvg %>% group_by(Model, condnum) %>%
+  summarise(sse = sum((ModelPerf - HumanPerf)^2), n = first(Nsubj), .groups = "drop") %>%
+  pivot_wider(names_from = Model, values_from = sse)
+set.seed(1)
+boot_idx <- replicate(10000, sample(nrow(cond_sse), replace = TRUE))
+boot_diff <- function(a, b) {
+  d <- cond_sse[[a]] - cond_sse[[b]]; n <- cond_sse$n
+  c(sum(d * n) / sum(n), quantile(colSums(matrix((d * n)[boot_idx], nrow(cond_sse))) /
+                                    colSums(matrix(n[boot_idx], nrow(cond_sse))), c(.025, .975)))
+}
+fs <- \(x) sub("^(-?)0\\.", "\\1.", sprintf("%.3f", x))
+boot_txt <- function(a, b) { x <- fs(boot_diff(a, b)); paste0("$", x[1], "$, 95% CI [$", x[2], "$, $", x[3], "$]") }
 # R-W vs baseline predictions (group fit)
 # (gfd rows are in the same item order for every model)
 rw_base_r <- cor(filter(gfd, Model == "rescorla-wagner")$ModelPerf, filter(gfd, Model == "baseline")$ModelPerf)
@@ -518,9 +537,10 @@ rw_base_r <- cor(filter(gfd, Model == "rescorla-wagner")$ModelPerf, filter(gfd, 
 Table 1 summarizes each model's fit.
 Because parameters were fit by minimizing each condition's squared error, weighted by its number of participants, we report that same quantity for the cross-validated (CV) fits -- in which each condition is scored once, at parameters fit without it -- and for the group fit to all `r nConds` conditions.
 The best CV fits were from `r models$abbr[1]` (SSE = `r fmt3(models$cv[1])`), `r models$abbr[2]` (`r fmt3(models$cv[2])`), and `r models$abbr[3]` (`r fmt3(models$cv[3])`), whose errors on the five folds' held-out conditions overlap substantially.
-<!-- ToDo (revision, D2): add the paired fold / bootstrap-over-conditions comparison of the top tier here. -->
-The order within this top group depends on how conditions are weighted: ranking by squared error summed over all `r totItems` items, ignoring sample size, puts `r item_top[1]` first and `r item_top[2]` second.
-Compared with the zero-parameter baseline co-occurrence model (CV SSE = `r fmt3(b_row$cv)`, $r$ = `r sub("^0\\.", ".", sprintf("%.2f", b_row$r))`), `r length(better)` models fit better by more than `r TOL` (`r listify(better)`), `r listify(near)` fit within `r TOL` of it, and `r listify(worse)` fit worse.
+The advantage of `r models$abbr[1]` over `r models$abbr[2]` is not reliable: in a paired bootstrap over conditions, the difference in CV SSE is `r boot_txt(models$Model[1], models$Model[2])`.
+`r if (identical(item_top, models$abbr[1:2])) "The same two models lead, in the same order," else paste0("The order within this top group depends on how conditions are weighted: ", item_top[1], " is first and ", item_top[2], " second")` when squared error is summed over all `r totItems` items, ignoring sample size.
+The hypothesis-testing models are not far behind: GnT (`r cv_of("guess-and-test")`) ranks `r which(models$Model == "guess-and-test")`th and PbV (`r cv_of("trueswell2012")`) `r which(models$Model == "trueswell2012")`th of the `r nrow(models)` models, and neither is reliably worse than PA (GnT: `r boot_txt("guess-and-test", "fazly")`; PbV: `r boot_txt("trueswell2012", "fazly")`), although PbV is reliably worse than FUs (`r boot_txt("trueswell2012", "kachergis_sampling")`).
+Compared with the zero-parameter baseline co-occurrence model (CV SSE = `r fmt3(b_row$cv)`, $r$ = `r sub("^0\\.", ".", sprintf("%.2f", b_row$r))`), `r length(better)` models fit better by more than `r TOL` (`r listify(better)`)`r if (length(worse)) "," else " and"` `r listify(near)` fit within `r TOL` of it`r if (length(worse)) paste0(", and ", listify(worse), " fit worse") else "; none fits worse"`.
 <!-- ToDo (revision): the next sentences are model-specific -- re-check after any refit. -->
 With Luce choice, neither error-driven model improves on counting.
 The Rescorla-Wagner model's predictions are nearly identical to the baseline's (CV SSE = `r cv_of("rescorla-wagner")`; item-level $r$ `r if (rw_base_r > .999) "> .999" else paste("=", sub("^0\\.", ".", sprintf("%.3f", rw_base_r)))` with the baseline's), and in simulation its learning rate could not be recovered nor the model distinguished from the baseline (Appendix C).
@@ -590,7 +610,7 @@ kable(mod_cors, "latex", booktabs = T, escape=F, digits = 2, caption="Correlatio
   kable_styling(latex_options = "scale_down") 
 ```
 
-```{r 2-col-image, fig.pos = "p", fig.width=7, fig.height=5.3, fig.align = "center", out.width = "100%", fig.cap = "Human vs. model item-level accuracy at each model's group-fit parameters, for all conditions (colored by condition); panels in order of cross-validated fit (Table 1). Note that on some items, PbV, GnT, and Pur all show more extreme responding (1 or 0) than people ever do."}
+```{r 2-col-image, fig.pos = "p", fig.width=7, fig.height=5.3, fig.align = "center", out.width = "100%", fig.cap = "Human vs. model item-level accuracy at each model's group-fit parameters, for all conditions (colored by condition); panels in order of cross-validated fit (Table 1). Stochastic models' predictions are averages over individually tested simulated learners. Note that on many items, Pur, KF, R-W, and Base predict perfect accuracy, which people almost never show."}
 # one panel per model in Table 1 (PA-t, whose predictions equal PA's, is left
 # out), labelled by its abbreviation and ordered by CV SSE
 fig1_models <- fit_tab$Model[fit_tab$Model != "fazlyt"]
@@ -650,6 +670,8 @@ ben_r <- gen_summary %>% filter(model != "fazlyt") %>% select(`benitez2020 adult
 
 To test whether the fitted models generalize, we ran each model at its group-fit parameters -- without refitting -- on `r n_distinct(gen_cond$set)` further experiments, none of which is among the `r nConds` fitting conditions.
 They are scored at three levels, depending on what the original studies report.
+In this section only, the six stochastic models are run at parameters fit with the choice rule applied to the simulated learners' summed associations, and are scored the same way, rather than as in Table 1.
+<!-- ToDo (revision, R4.7 item 38): rerun fits/v05/generalize.R for the six stochastic models at the per-learner parameters with per-learner scoring, then delete the sentence above. gen_summary's cv_mse (used for cv_gen_rho) is also from their summed fits. -->
 *Learning trajectories*: @Medina2011 had adults guess a referent on every trial and reported the proportion of correct guesses in each of five blocks, in four conditions that varied when the informative trials occurred; a model's analogue is its probability of choosing the correct referent among the trial's objects, given what it learned on earlier trials.
 *Item-level accuracy*: @Benitez2020 compared massed, interleaved, and unstructured naming schedules in children and adults (8 words, 2AFC test; `r length(benitez2020)` conditions), and an unpublished experiment of ours (Kachergis, Grimmick, & Gureckis) varied how many words were first shown with an object other than their eventual referent (2 conditions).
 *Condition means*: @Koehne2013 (four orders in which adults met each word's two referents), @Suanda2014 (contextual diversity in 6-year-olds), @Smith2008vg (12- and 14-month-old infants, 6 words), and @Vlach2017dax (spaced and massed repetitions in 2- to 5-year-olds).
@@ -724,7 +746,7 @@ divs <- mw %>% select(condnum, Condition, kachergis, fazly, kachergis_sampling) 
 
 ## Corpus Results
 
-<!-- ToDo (revision): the corpus results predate the v05 refit and need rerunning (fits/corpus_results.RData, 2026-09-13). (1) Table 4 has only 15 rows: 13 of the 23 lab models plus FGT and FGT-RSA. (2) Its R-W is the pre-fix rescorla_wagner() (XSLmodels 97da351 came later). (3) The lab-vs-corpus rank correlation (rho = .59 over 13 models; rank_compare) uses round-1 lab SSEs and ranks, not Table 1's. (4) "FUs, the single best-fitting lab model" is the round-1 ranking; re-check it against Table 1. Until then, the Introduction promises only default and corpus-fitted parameters, not laboratory-fitted ones. -->
+<!-- ToDo (revision): the corpus results predate the v05 refit and need rerunning (fits/corpus_results.RData, 2026-09-13). (1) Table 4 has only 15 rows: 13 of the 23 lab models plus FGT and FGT-RSA. (2) Its R-W is the pre-fix rescorla_wagner() (XSLmodels 97da351 came later). (3) The lab-vs-corpus rank correlation (rho = .59 over 13 models; rank_compare) uses round-1 lab SSEs and ranks, not Table 1's. (4) "FUs, the single best-fitting lab model" was the round-1 ranking; it holds again in Table 1 with per-learner scoring, though not reliably over PA. Until then, the Introduction promises only default and corpus-fitted parameters, not laboratory-fitted ones. -->
 
 ```{r corpus-results}
 # From fits/corpus_results.R, which reshapes the XSLmodels package's own
@@ -755,7 +777,7 @@ Fitting to the corpus helps every model, often substantially -- unsurprisingly, 
 The gain is largest for models whose defaults transfer worst: guess-and-test gains roughly .05-.06 F from fitting, and the item-level-prediction-error BAM variant (FU-P) gains .15-.32, while PA's defaults were already close to optimal for a corpus and barely move.
 Two findings stand out for the comparison between laboratory and corpus performance (Spearman's $\rho$ = `r round(cor(rank_compare$lab_rank, rank_compare$corpus_rank, method="spearman"), 2)` between each model's lab rank and its corpus rank, computed over the `r nrow(rank_compare)` models tested in both settings): first, the Bayesian decay model -- middling in the lab comparison -- is the strongest model on *both* corpora, and FGT, the model purpose-built for exactly this inference problem, is close behind (its RSA extension makes almost no difference: the learned lexicon is too sparse for a heard word to ever name two co-present objects, so the pragmatic listener collapses to the literal one).
 Second, the lab-best models diverge in how well they transfer: PA holds up as one of the strongest corpus models, while FUs -- the single best-fitting lab model -- falls to the middle of the corpus ranking, and the plain FU model it is built on fares only slightly better.
-The hybrid Pursuit model, already the weakest lab fit, is also the weakest here, collapsing to a near-flat, uninformative matrix on the larger FM corpus.
+The hybrid Pursuit model, already one of the weakest lab fits, is also the weakest here, collapsing to a near-flat, uninformative matrix on the larger FM corpus.
 <!-- ToDo (revision): re-check n_reversal / rank claims once the group fit is final. -->
 
 ```{r corpus-results-table, results="asis"}
@@ -795,8 +817,13 @@ top3_r <- c(pred_r(top3[1], top3[2]), pred_r(top3[1], top3[3]), pred_r(top3[2], 
 top3_human_r <- fit_tab$r[match(top3, fit_tab$Model)]
 ht <- c("guess-and-test", "trueswell2012")
 pur_close <- closest("pursuit"); pa_close <- closest("fazly")
-hum_mean <- mean(filter(gfd, Model == "baseline")$HumanPerf)
-pur_mean <- mean(filter(gfd, Model == "pursuit")$ModelPerf)
+# items answered (almost) perfectly, by a model at its group fit or by people
+n_ceiling <- \(m) sum(filter(gfd, Model == m)$ModelPerf > .98)
+hum_ceiling <- sum(filter(gfd, Model == "baseline")$HumanPerf > .98)
+# the hypothesis-testing models with choice on the summed associations
+ht_summed <- setNames(vapply(ht, \(m) filter(wsse_by_model(cvg_summed), Model == m)$wSSE, numeric(1)), ht)
+assoc_cv <- filter(fit_tab, grepl("^associative", class), Model != "fazlyt")  # FUs included
+n_assoc_worse <- sum(assoc_cv$cv > max(fit_tab$cv[match(ht, fit_tab$Model)]))
 # each model's best- and worst-fit condition, by item-level correlation of its
 # CV predictions with human accuracy (as in the appendix)
 cond_r <- cvg %>% filter(Model %in% disc_models) %>% group_by(Model, Condition) %>%
@@ -812,18 +839,22 @@ div <- gfd %>% filter(Model %in% c("fazly", pa_vs)) %>% group_by(Model) %>% muta
 
 We set out to conduct a systematic comparison of models of cross-situational word learning across a wide variety of experimental conditions.
 Using a large dataset, we found best-fitting parameters for `r length(disc_models)` models (plus the parameter-free baseline), both by simultaneously fitting all of the data and by cross-validation.
-The results of both fitting regimes were consistent: as shown in Table 1, the associative models generally achieved better fits (lower SSE and higher correlations) than the hypothesis-testing models (GnT; @Medina2011 and PbV; @Trueswell2013), whose predictions were almost interchangeable (Table 2: $r$ = `r r2(pred_r(ht[1], ht[2]))`).
-However, it was also striking how similar many models' predictions were, even for models representing disparate learning theories.
+The results of both fitting regimes were consistent: as shown in Table 1, the best-fitting models were associative, but the hypothesis-testing models (GnT; @Medina2011 and PbV; @Trueswell2013) were competitive, both fitting better than `r n_assoc_worse` of the `r nrow(assoc_cv)` associative models.
+This conclusion depends on testing each simulated learner individually, as participants are.
+When the choice rule is instead applied to associations summed over learners, GnT and PbV fit worst of all (CV SSE = `r fmt3(ht_summed[1])` and `r fmt3(ht_summed[2])`, against `r cv_of(ht[1])` and `r cv_of(ht[2])` in Table 1), because learners whose hypothesis is not among the alternatives then have no influence on the prediction instead of guessing.
+How simulated learners are aggregated can thus matter as much as the learning mechanism itself.
+It was also striking how similar many models' predictions were, even for models representing disparate learning theories.
 <!-- ToDo (revision): the model named in the next sentences is computed, but the prose around it is not -- re-read after any refit. -->
 
 Under Luce choice, the Rescorla-Wagner model's predictions were essentially identical to those of the Kalman filter ($r$ `r if (pred_r("rescorla-wagner", "kalman_filter") > .995) "> .99" else paste("=", r2(pred_r("rescorla-wagner", "kalman_filter")))`) and of the baseline, all three reducing to co-occurrence counting.
 This is not a coincidence of the fitted parameters: with Luce choice, the R-W model's learning rate barely changes its predictions on these designs, so the two models cannot be told apart even on data simulated from one of them (Appendix C).
 Given a choice rule sensitive to the scale of the learned associations, however, the error-driven models fit far better than the same choice rule applied to co-occurrence counts, so prediction-error learning may deserve more attention than its Luce-choice versions suggest.
 Some models' particular patterns of responses suggest theoretical shortcomings.
-For example, the hybrid Pursuit model [@Stevens2017pursuit] fared poorly, in part because it often outperformed humans ($M_{\mathrm{Pur}}$ = `r r2(pur_mean)`, $M_{\mathrm{hum}}$ = `r r2(hum_mean)`).
-Indeed, as shown in Figure 1, Pur, PbV, and GnT all showed a pattern of inhuman responses: for a subset of items, the models either always got them correct or always got them incorrect, while people were more variable.
+For example, the hybrid Pursuit model [@Stevens2017pursuit] fared poorly, in part because nearly all of its simulated learners got the same items right: it predicted more than 98% accuracy on `r n_ceiling("pursuit")` of the `r totItems` items (Figure 1), a level people reached on only `r hum_ceiling`.
+The models that reduce to co-occurrence counting did so on even more items (`r n_ceiling("baseline")`), whereas neither GnT nor PbV did on any.
 And yet Pur's predictions were most highly correlated with those of `r abbr_of(pur_close$model)` ($r$ = `r r2(pur_close$r)`), one of the best-fitting models.
-In summary, although the hypothesis-testing models evaluated here did not fare well, models from different theories can often mimic each other -- at least in some experimental conditions -- so it is necessary both to test other instances of general theories (including hypothesis-testing models with, say, a decaying memory to reduce ceiling performance) and to use models to generate predictions during experiment design, in order to choose more informative experiments.
+In summary, storing a single hypothesis per word is enough to account for these data nearly as well as the best associative models do, and the best-fitting model, FUs, itself samples a single referent per word on each trial.
+Models from different theories can thus often mimic each other -- at least in some experimental conditions -- so it is necessary both to test other instances of general theories and to use models to generate predictions during experiment design, in order to choose more informative experiments.
 
 <!-- There is even some suggestion that under certain assumptions models representing very different intuitions (e.g., storing a single hypothesized referent for each word vs. accumulating a word x referent association matrix representing all experienced co-occurrences) can mimic each other in some experimental conditions, making some model comparisons ill-posed altogether [@Yu2012hyp]. -->
 
@@ -832,7 +863,7 @@ Their predictions were more correlated with each other (`r abbr_of(top3[1])` vs.
 But PA's predictions were as close to those of `r abbr_of(pa_close$model)` ($r$ = `r r2(pa_close$r)`), a model with a quite different mechanism, as to those of the FU family.
 Examining the experimental conditions that were easiest for the models to fit can indicate what types of designs are less useful for testing theories of learning.
 For example, the condition best accounted for by the most models (`r best_tab[[1]]` of `r nrow(bw)`) had varied frequency (pairs appeared 3, 6, or 9 times) with low contextual diversity (i.e., the words of each frequency co-occurred only with each other): it turns out that showing a performance advantage for more frequent items is straightforward for many theories.
-The models' worst-fit conditions, by contrast, were spread across designs: the most common, `r names(worst_tab)[1]`, was the worst for only `r worst_tab[[1]]` models.
+The models' worst-fit conditions, by contrast, were spread across designs: no condition was the worst for more than `r worst_tab[[1]]` models.
 Future work should aim to further explore when these models make overlapping predictions, but another approach is to find conditions where models make disparate predictions.
 `r abbr_of(pa_vs)` and PA make their most divergent predictions in the conditions `r listify(div$Condition[1:3])`, which hints at a difference in mechanism between these models.
 A fruitful next step would be to use optimal experiment design to generate a definitive experiment to differentiate these models.

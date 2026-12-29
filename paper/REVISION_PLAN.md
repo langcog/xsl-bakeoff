@@ -366,34 +366,42 @@ This also supersedes the robustness check's narrower conclusion that the HT mode
 "in the bottom half" and "far behind" the competitive associative models. That was
 per-learner scoring at the old parameters.
 
-**Claims in `journal-paper.Rmd` to change:**
+**Claims in `journal-paper.Rmd` to change** (done 2026-12-29 on the current fits; the
+numbers are computed inline, but re-read the prose after the refit in item 36):
 
-29. ❌ **Discussion, "associative models generally achieved better fits ... than the
+29. ✅ **Discussion, "associative models generally achieved better fits ... than the
     hypothesis-testing models".** Not supported. GnT and PbV sit among the associative
     models, and beat several of them.
-30. ❌ **Discussion, GnT's and PbV's predictions "almost interchangeable".** r falls from
+30. ✅ **Discussion, GnT's and PbV's predictions "almost interchangeable".** r falls from
     .98 to .86. Each is still the other's closest model.
-31. ❌ **Discussion and the Figure 1 caption, "inhuman responses" (always right or always
+31. ✅ **Discussion and the Figure 1 caption, "inhuman responses" (always right or always
     wrong).** This was mostly the scoring. Items predicted below .02 or above .98, of 924:
     GnT 342 -> 0, PbV 342 -> 10, Pur 241 -> 113 (humans: 4). It now applies only to Pur.
-32. ❌ **Discussion summary, "the hypothesis-testing models evaluated here did not fare
+32. ✅ **Discussion summary, "the hypothesis-testing models evaluated here did not fare
     well".** Rewrite. The suggestion to add a decaying memory "to reduce ceiling
     performance" loses its motivation too.
-33. ❌ **Abstract, "a small group of associative models fit best".** Still true of the top
+33. ✅ **Abstract, "a small group of associative models fit best".** Still true of the top
     three (FUs, PA, FU-G), but GnT is fourth, so say that hypothesis-testing models come
     close. FUs being first also makes the point that sampling one referent per word can
     fit as well as tracking all of them.
-34. ❌ **Results and corpus text that names a "best" model.** The top three are computed
+34. ✅ **Results and corpus text that names a "best" model.** The top three are computed
     inline, but the prose around them isn't: re-read it once Table 1 uses the refit.
-35. ❌ **Method:** state the scoring rule for stochastic models. Each simulated learner
+35. ✅ **Method:** state the scoring rule for stochastic models. Each simulated learner
     is tested alone; Luce choice, except RL, which uses its own softmax.
 
-**Decision needed (D7): which scoring goes in Table 1?** Recommended: per-learner, because
-the human data are averages over individual learners, with summed scoring reported as a
-robustness check. The package default stays `"summed"`; XSLmodels PR #49 adds
-`xslControl(scoring = "per_learner")`.
+**D7, decided (George, 2026-12-29): Table 1 uses per-learner scoring.** The human data are
+averages over individual learners. The package default stays `"summed"`; XSLmodels PR #49
+adds `xslControl(scoring = "per_learner")`.
 
-**Before these numbers go in the paper:**
+- `paper/load_fits.R` now takes the six stochastic models' group and CV fits from
+  `fits/v06/perlearner/`, so Tables 1-2, Figure 1, the Discussion and Appendix B follow.
+  The Discussion reports the summed result (GnT, PbV last) as the comparison.
+- Results gained a paired bootstrap over conditions for FUs vs PA and GnT/PbV vs PA/FUs
+  (part of item 19, D2).
+- **Still on the summed fits, and labelled so in the text:** Table 3 (generalization) and
+  Appendix C (recovery). See item 38.
+
+**Before submission (the numbers now in the paper are provisional until then):**
 
 36. ❌ **Refit on the corrected data.** XSLmodels PR #50 fixes conditions 204, 224 and
     225, so every group and CV fit is out of date, deterministic models included. Settle

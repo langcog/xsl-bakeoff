@@ -181,7 +181,7 @@ extremes_tab <- bind_rows(easiest, hardest) %>% select(Rank, everything())
 
 Table \ref{tab:app-extremes} shows the five conditions with the lowest mean SSE across all `r n_models_appendix` models and the five with the highest.
 The `SD SSE` column shows how much models disagree on a condition: a low SD alongside a high mean SSE would mean every model struggles with that design about equally, while a high SD means the design is hard for some models but not others.
-`r hard_ratio <- hardest[["SD SSE"]] / hardest[["Mean SSE"]]; hf <- is_filt(hardest$Condition); paste0(c("None", "One", "Two", "Three", "Four", "All five")[sum(hf) + 1], " of the five hardest conditions ", if (sum(hf) == 1) "is a" else "are", " \x60filt\x60 condition", if (sum(hf) == 1) "" else "s", ", and for ", if (sum(hf) == 1) "it" else "them", " the SD is about as large as the mean (", app_f(min(hard_ratio[hf]), 1), "--", app_f(max(hard_ratio[hf]), 1), " times it): ", if (sum(hf) == 1) "it is" else "they are", " hard because some models fail on ", if (sum(hf) == 1) "it" else "them", ", not because every model does.")``r if (any(!hf)) paste0(" ", listify(hardest$Condition[!hf]), ", by contrast, ", if (sum(!hf) == 1) "is" else "are", " hard for every model (SD ", app_f(max(hard_ratio[!hf]), 1), " times the mean or less)", if (any(grepl("v215", hardest$Condition[!hf]))) ": v215's learners were tested with four alternatives per word, but it is scored as an 18-alternative test, because its foils are not in the dataset (see Method), so every model underestimates its accuracy." else paste0(" -- ", if (sum(!hf) == 1) "a design" else "designs", " that no mechanism here captures.")) else ""`
+`r hard_ratio <- hardest[["SD SSE"]] / hardest[["Mean SSE"]]; hf <- is_filt(hardest$Condition); paste0(c("None", "One", "Two", "Three", "Four", "All five")[sum(hf) + 1], " of the five hardest conditions ", if (sum(hf) == 1) "is a" else "are", " \x60filt\x60 condition", if (sum(hf) == 1) "" else "s", ", and for ", if (sum(hf) == 1) "it" else "them", " the SD is large relative to the mean (", if (sum(hf) > 1) paste0(app_f(min(hard_ratio[hf]), 1), "--"), app_f(max(hard_ratio[hf]), 1), " times it): ", if (sum(hf) == 1) "it is" else "they are", " hard because some models fail on ", if (sum(hf) == 1) "it" else "them", ", not because every model does.")``r if (any(!hf)) paste0(" ", listify(hardest$Condition[!hf]), ", by contrast, ", if (sum(!hf) == 1) "is" else "are", " hard for the models more generally (SD ", app_f(max(hard_ratio[!hf]), 1), " times the mean or less)", if (any(grepl("v215", hardest$Condition[!hf]))) ": v215's learners were tested with four alternatives per word, but it is scored as an 18-alternative test, because its foils are not in the dataset (see Method), so every model underestimates its accuracy." else paste0(" -- ", if (sum(!hf) == 1) "a design" else "designs", " that no mechanism here captures.")) else ""`
 
 ```{r overall-difficulty-table, results="asis"}
 tab_ext <- xtable::xtable(extremes_tab, digits = 3, label = "tab:app-extremes",
@@ -238,10 +238,10 @@ Because several of our associative models are one-parameter-removed cousins of e
 We therefore report it two ways: across all `r length(unique(gfd_group$Model))` fitted models, and across `r length(mech_reps)` representatives, one per distinct mechanism (`r paste(relabel(mech_reps), collapse=", ")`) -- the two versions correlate at `r app_f(cor(cond_disagree$sd_all, cond_disagree$sd_reps))`, and reorder only a few conditions much (e.g., `r moved$Condition[1]` moves from rank `r moved$rank_all[1]` to `r moved$rank_reps[1]` of `r nrow(cond_disagree)` when the FU family's spread is removed).
 
 Table \ref{tab:app-disagree} shows the most- and least-discriminative conditions by this measure.
-The `filt` conditions are by far the most model-discriminating in the set: `r if (min(lead_filt(cond_disagree$rank_all), lead_filt(cond_disagree$rank_reps)) == n_filt_all) paste0("on both versions of the index, all ", n_filt_all, " \x60filt\x60 conditions rank above every other condition") else paste0("on both versions of the index, the top ", min(lead_filt(cond_disagree$rank_all), lead_filt(cond_disagree$rank_reps)), " conditions are \x60filt\x60 conditions")`, led by those with only three late-stage repetitions, where an ME bias is tested hardest.
+The `filt` conditions are by far the most model-discriminating in the set: `r if (min(lead_filt(cond_disagree$rank_all), lead_filt(cond_disagree$rank_reps)) == n_filt_all) paste0("on both versions of the index, all ", n_filt_all, " \x60filt\x60 conditions rank above every other condition") else paste0("on both versions of the index, the top ", min(lead_filt(cond_disagree$rank_all), lead_filt(cond_disagree$rank_reps)), " conditions are \x60filt\x60 conditions")`, led by `r cond_disagree$Condition[1]`.
 The temporal- and spatial-contiguity conditions rise somewhat once the FU family's internal spread is removed (from ranks `r paste(contig$rank_all, collapse = " and ")` to `r paste(contig$rank_reps, collapse = " and ")`).
 At the other end, `r listify(least4)` are answered almost identically by every model regardless of mechanism -- useful as sanity checks, but uninformative for adjudicating between theories.
-This index correlates with the SSE-based ranking of difficulty above at $r$ = `r app_f(sse_disagree_cor)`: in this set, the designs that split the models are largely the ones that some models fail, because the `filt` conditions top both rankings.
+This index correlates with the SSE-based ranking of difficulty above at only $r$ = `r app_f(sse_disagree_cor)`: the designs that split the models are only partly the ones they fit worst.
 
 ```{r model-disagreement-table, results="asis"}
 tab_disagree <- xtable::xtable(disagree_extremes, digits = 3, label = "tab:app-disagree",
@@ -271,7 +271,7 @@ mod_best_worst <- exp_by_mod %>% group_by(Model) %>%
   arrange(desc(best))
 
 most_common_best  <- names(sort(table(mod_best_worst$best_cond), decreasing = TRUE))[1]
-most_common_worst <- names(sort(table(mod_best_worst$worst_cond), decreasing = TRUE))[1]
+most_common_worst <- names(which(table(mod_best_worst$worst_cond) == max(table(mod_best_worst$worst_cond))))
 n_best  <- max(table(mod_best_worst$best_cond))
 n_worst <- max(table(mod_best_worst$worst_cond))
 
@@ -281,7 +281,7 @@ app_tab_bw <- xtable::xtable(mod_best_worst, digits=2, label = "tab:app-model-bw
 print(app_tab_bw, type="latex", comment = F, include.rownames = F, table.placement = "p", caption.placement = "top")
 ```
 
-Across models, `r most_common_best` is most often the best-fit condition (best for `r n_best` of `r nrow(mod_best_worst)` models), and `r most_common_worst` is most often the worst-fit condition (worst for `r n_worst` models).
+Across models, `r most_common_best` is most often the best-fit condition (best for `r n_best` of `r nrow(mod_best_worst)` models), and `r listify(most_common_worst)` `r if (length(most_common_worst) == 1) "is" else "are"` most often the worst-fit condition`r if (length(most_common_worst) > 1) "s"` (`r if (length(most_common_worst) > 1) "each "`worst for `r n_worst` models).
 
 
 ## Best- and Worst-Fitting Models per Experiment

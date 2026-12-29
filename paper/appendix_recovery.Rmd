@@ -52,6 +52,8 @@ Synthetic data are therefore exactly as noisy as the human data under the binomi
 
 **Fitting.**
 Synthetic data were fit with the same objective (participant-weighted SSE) and parameter bounds as the main analysis, but a reduced differential-evolution budget, so that several hundred fits were affordable: a population of 10 per free parameter (at least 20), and 60 generations for deterministic models or 25 for stochastic ones, whose fits used 50 simulated learners per evaluation.
+For the stochastic models (FUs, M2, RL, and PbV), these simulations generated and fit data with the choice rule applied to the learners' summed associations, not to individual learners as in the main text, so their results describe that version of each model.
+<!-- ToDo (revision, R4.7 item 38): redo the stochastic models' recovery with per-learner scoring, then delete the sentence above. -->
 We used one representative of each mechanism: PA, FU, FUs, BD, TF, M2, RL, and PbV, plus the baseline in model recovery.
 
 **Parameter recovery.**
@@ -59,7 +61,7 @@ For each of the `r n_pmod` models, `r n_draws` parameter vectors were drawn unif
 Each synthetic dataset was then fit by the model that generated it.
 
 **Model recovery.**
-Each of the `r n_mmod` models generated `r n_reps` synthetic datasets at its group-fit parameters from the main analysis, and every dataset was fit by all `r n_mmod` models.
+Each of the `r n_mmod` models generated `r n_reps` synthetic datasets at its group-fit parameters (for the stochastic models, those fit with the same summed scoring), and every dataset was fit by all `r n_mmod` models.
 The winner was the model with the lowest objective; stochastic models were re-evaluated with 200 simulated learners at their best parameters, since the minimum the optimizer reports for a noisy objective is biased low.
 
 ## Results

@@ -7,10 +7,13 @@
 # 5-fold CV. Fit with XSLmodels e70c10c, except tilles, which was refit with
 # its corrected model at b44b9fa (fits/v05/tilles/; see meta$tilles_refit).
 # gfd's group SSE is re-simulated at the best parameters at fit time, so the
-# documents never re-run a model. There are no fallbacks: earlier rounds
+# documents never re-run a model. The six stochastic models' fits come from the
+# per-learner refit (fits/v06/perlearner/) instead; see below. There are no
+# fallbacks: earlier rounds
 # (fits/v04/, round 1) fit different data and must not be mixed in.
 #
-# Defines: gfd, group_fits, cv_group_fits, cvg, FITS_META, FITS_SOURCE,
+# Defines: gfd, group_fits, cv_group_fits, cvg, PERLEARNER_MODELS,
+# cvg_summed, FITS_META, FITS_SOURCE,
 # FITS_PRELIMINARY (always FALSE; kept for the documents' draft banner)
 
 suppressMessages(library(here))
@@ -34,6 +37,36 @@ local({
 })
 stopifnot(.group_meta$n_conditions == 47, length(unique(gfd$condnum)) == 47,
           length(cv_group_fits) == .n_cv_models)
+# The six stochastic models are scored per learner (decision D7, 2026-12-29;
+# REVISION_PLAN R4.7): each simulated learner answers the test alone and the
+# prediction is the mean of their choice probabilities. Their v05 fits (choice
+# on the matrix summed over learners) are replaced by the per-learner refit in
+# fits/v06/perlearner/: same XSLmodels pin, specs, objective and CV folds.
+# Deterministic models are the same under either scoring.
+PERLEARNER_MODELS <- c("kachergis_sampling", "trueswell2012", "guess-and-test",
+                       "pursuit", "softmax_rl", "minerva2")
+# out-of-fold predictions of the replaced fits, for the text's comparison
+cvg_summed <- purrr::list_rbind(lapply(cv_group_fits[PERLEARNER_MODELS], `[[`, "testdf"))
+local({
+  e <- new.env(); load(here("fits/v06/perlearner/perlearner_fits.Rdata"), envir = e)
+  stopifnot(setequal(names(e$prog), PERLEARNER_MODELS))
+  cols <- names(gfd)
+  same_items <- \(a, b) identical(a$condnum, b$condnum) && isTRUE(all.equal(a$HumanPerf, b$HumanPerf))
+  for (m in PERLEARNER_MODELS) {
+    p <- e$prog[[m]]
+    new_g <- p$group$df[cols]
+    i <- which(gfd$Model == m)
+    new_cv <- purrr::list_rbind(lapply(p$folds, `[[`, "testdf"))[cols]
+    # same items in the same order, and the same held-out conditions per fold
+    stopifnot(same_items(gfd[i, ], new_g), same_items(cv_group_fits[[m]]$testdf, new_cv),
+              identical(lapply(p$folds, `[[`, "test_conditions"),
+                        lapply(cv_group_fits[[m]]$folds, `[[`, "test_conditions")))
+    gfd$ModelPerf[i] <<- new_g$ModelPerf
+    group_fits[[m]] <<- p$group$fit
+    cv_group_fits[[m]] <<- list(folds = p$folds, pars = do.call(rbind, lapply(p$folds, `[[`, "par")),
+                                testdf = new_cv)
+  }
+})
 cvg <- purrr::list_rbind(lapply(cv_group_fits, `[[`, "testdf"))
 
 # Two conditions are both named "1x3": 215 and 222 (Kachergis & Yu, 2013) share
@@ -47,9 +80,9 @@ cvg <- dplyr::mutate(cvg, Condition = cond_label(Condition, condnum))
 
 FITS_META <- .group_meta
 FITS_SOURCE <- c(
-  group = sprintf("v05 (XSLmodels %s; tilles %s), 47 conditions",
+  group = sprintf("v05 (XSLmodels %s; tilles %s; stochastic models: v06 per-learner refit), 47 conditions",
                   substr(.group_meta$xslmodels_commit, 1, 7),
                   sub(".*XSLmodels ([0-9a-f]{7}).*", "\\1", .group_meta$tilles_refit)),
-  cv = "v05, 5-fold CV over the 47 conditions"
+  cv = "v05 (stochastic models: v06 per-learner refit), 5-fold CV over the 47 conditions"
 )
 FITS_PRELIMINARY <- FALSE
