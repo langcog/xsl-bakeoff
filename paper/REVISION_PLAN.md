@@ -329,6 +329,83 @@ The package currently gets one sentence and a footnote.
   parameters), 24 (if D3 = include).
 - **After v05 CV:** 5, then 1, 8, 13, 17–23.
 - **Final:** knit, then check every inline number against a v05 `summary.md`.
+- **Update 2026-12-29:** R4.7 comes before the final Results and Discussion rewrite.
+
+### R4.7 Per-learner scoring overturns the hypothesis-testing result (2026-12-29)
+
+**What was wrong.** `xsl_run()` scores a stochastic model by choice on the association
+matrix summed over its simulated learners. Learners with no displayed hypothesis then drop
+out instead of guessing, so PbV and GnT predict 1.000 on every `filt*` item (humans .50).
+Details: `fits/v06/robustness/RESULTS.md`, check 3.
+
+**What was done.** The six stochastic models were refit (group + 5-fold CV) with each
+simulated learner answering the test alone, and their choice probabilities averaged:
+`fits/v06/perlearner/`, finished 2026-12-07, summary in `fits/v06/README.md`. The 17
+deterministic models and the baseline are unaffected.
+
+| model | CV SSE, v05 -> refit | rank of 23, v05 -> refit | CV r, v05 -> refit |
+|---|---|---|---|
+| FUs | .530 -> **.459** | 3 -> **1** | .71 -> .74 |
+| GnT | 2.088 -> **.558** | 23 -> **4** | .34 -> .63 |
+| PbV | 2.065 -> **.598** | 22 -> **9** | .34 -> .59 |
+| M2 | .802 -> .705 | 14 -> 15 | .51 -> .55 |
+| RL | 1.469 -> 1.009 | 18 -> 20 | .43 -> .55 |
+| Pur | 1.490 -> 1.093 | 19 -> 21 | .52 -> .56 |
+
+Paired bootstrap over the 47 conditions (difference in CV SSE, 95% interval):
+
+- FUs vs PA: -.024 [-.096, .042]. **FUs is nominally first, but not reliably.**
+- FUs vs FU-G: -.064 [-.128, -.009]; vs FU: -.128 [-.196, -.066].
+- GnT vs PA: .075 [-.047, .200]; PbV vs PA: .115 [-.013, .251]. **Neither is reliably
+  worse than PA.** PbV is reliably worse than FUs (.139 [.032, .262]); GnT is not
+  (.099 [-.010, .212]).
+- Without the 12 filtering conditions (no refitting), FUs, PbV and GnT have the three
+  lowest CV SSEs (.464, .471, .472), ahead of PA (.493).
+
+This also supersedes the robustness check's narrower conclusion that the HT models stay
+"in the bottom half" and "far behind" the competitive associative models. That was
+per-learner scoring at the old parameters.
+
+**Claims in `journal-paper.Rmd` to change:**
+
+29. ❌ **Discussion, "associative models generally achieved better fits ... than the
+    hypothesis-testing models".** Not supported. GnT and PbV sit among the associative
+    models, and beat several of them.
+30. ❌ **Discussion, GnT's and PbV's predictions "almost interchangeable".** r falls from
+    .98 to .86. Each is still the other's closest model.
+31. ❌ **Discussion and the Figure 1 caption, "inhuman responses" (always right or always
+    wrong).** This was mostly the scoring. Items predicted below .02 or above .98, of 924:
+    GnT 342 -> 0, PbV 342 -> 10, Pur 241 -> 113 (humans: 4). It now applies only to Pur.
+32. ❌ **Discussion summary, "the hypothesis-testing models evaluated here did not fare
+    well".** Rewrite. The suggestion to add a decaying memory "to reduce ceiling
+    performance" loses its motivation too.
+33. ❌ **Abstract, "a small group of associative models fit best".** Still true of the top
+    three (FUs, PA, FU-G), but GnT is fourth, so say that hypothesis-testing models come
+    close. FUs being first also makes the point that sampling one referent per word can
+    fit as well as tracking all of them.
+34. ❌ **Results and corpus text that names a "best" model.** The top three are computed
+    inline, but the prose around them isn't: re-read it once Table 1 uses the refit.
+35. ❌ **Method:** state the scoring rule for stochastic models. Each simulated learner
+    is tested alone; Luce choice, except RL, which uses its own softmax.
+
+**Decision needed (D7): which scoring goes in Table 1?** Recommended: per-learner, because
+the human data are averages over individual learners, with summed scoring reported as a
+robustness check. The package default stays `"summed"`; XSLmodels PR #49 adds
+`xslControl(scoring = "per_learner")`.
+
+**Before these numbers go in the paper:**
+
+36. ❌ **Refit on the corrected data.** XSLmodels PR #50 fixes conditions 204, 224 and
+    225, so every group and CV fit is out of date, deterministic models included. Settle
+    condition 215 first (XSLmodels issue #44), so this happens once. The per-learner refit
+    alone took about 54 h on 12 workers.
+37. ❌ **Search harder for the stochastic models.** The refit used 30 iterations and
+    n_sim = 200. GnT and PbV have slightly higher group than CV SSE, and Pur's fold 2
+    parameters differ from its other folds', so the searches may not have converged. RL's
+    learning rate and FUs' B are at or near their upper bounds.
+38. ❌ **Redo the analyses that use these six models' old fits:** choice level (item 22),
+    noise-ceiling table (item 20), recovery (item 23; including PbV's unidentifiable
+    alpha), generalization to held-out data, and the appendix's per-condition misfit text.
 
 ---
 
