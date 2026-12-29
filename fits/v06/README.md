@@ -143,3 +143,37 @@ findings are in `robustness/RESULTS.md`.
   an artifact of Luce choice on the summed matrix: it predicts 1.000 on every
   filt* item. Scored per learner, their CV SSE falls from about 2.07 to .84
   and .89, ranks 16 and 18 of 24.
+
+## perlearner/ (run 2026-12-05 to 2026-12-07)
+
+`refit_perlearner.R` refits the six stochastic models with per-learner scoring
+(robustness check 3, now with the parameters refit): each simulated learner
+answers the test alone, and the prediction is the mean of their choice
+probabilities. RL uses its own softmax rule at test; the others use Luce.
+Specs, folds and XSLmodels version (e70c10c) are v05's. Group fits, CV folds
+and item-level predictions are in `perlearner_fits.Rdata`.
+
+| model | group SSE, v05 -> refit | CV SSE, v05 -> refit | CV rank, v05 -> refit |
+|---|---|---|---|
+| kachergis_sampling (FUs) | .505 -> .458 | .530 -> .459 | 3 -> 1 |
+| guess-and-test (GnT) | 2.062 -> .570 | 2.088 -> .558 | 23 -> 4 |
+| trueswell2012 (PbV) | 2.026 -> .608 | 2.065 -> .598 | 22 -> 9 |
+| minerva2 (M2) | .784 -> .704 | .802 -> .705 | 14 -> 15 |
+| softmax_rl (RL) | 1.439 -> 1.005 | 1.469 -> 1.009 | 18 -> 20 |
+| pursuit (Pur) | 1.452 -> 1.042 | 1.490 -> 1.093 | 19 -> 21 |
+
+Ranks are among the 23 models in `fits/v05/adults/cv_fits.Rdata`. The other 17
+are deterministic, so per-learner scoring leaves them unchanged. v05 group SSEs
+are the optimizer's best values; refit ones are re-simulated at the optimum.
+
+- FUs passes fazly (.483) for the best CV SSE of the 23. yf2015_me (.456,
+  above) is level with it.
+- GnT and PbV move from the bottom to the top half, so "hypothesis testing is
+  worst" was a product of summed-matrix scoring.
+- The searches are noisy and may not have fully converged (30 iterations,
+  n_sim = 200): GnT and PbV have slightly higher group than CV SSE, and
+  Pursuit's fold 2 parameters differ from its other folds'.
+- At or near an upper bound: RL's learning rate (group .997, bound 1) and FUs'
+  B (group 14.9, bound 15).
+- These fits predate the corrections to conditions 204, 224 and 225
+  (XSLmodels PR #50), as do the v05 fits they are compared with.
