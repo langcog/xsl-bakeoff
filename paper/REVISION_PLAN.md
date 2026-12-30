@@ -492,8 +492,13 @@ fold 3's 211/215 (a different trial order, and as far as we can tell different p
     error once re-scored (GnT .545-.549, PbV .598-.606). About 1,200 evaluations are
     enough. Use two short searches from different starts, then re-score the finalists.
     PbV's `alpha_increase` is poorly determined (.60 to .89 fit equally well).
-46. ❌ Run it. On 10 workers, from the logs: about 3.5 days for the six stochastic models
-    and up to a day for the deterministic ones.
+46. 🔄 Run it (started 2026-12-30). On 10 workers, from the logs: about 3.5 days for the
+    six stochastic models and up to a day for the deterministic ones.
+    - Quick check of 5-fold against leave-one-experiment-out on three models (short local
+      searches from the v05 group fits, so provisional). Error for group / 5-fold / one
+      experiment out: Fazly .480 / .489 / .504, FU .555 / .577 / .622, R-W 1.627 / 1.627 /
+      1.678. Parameters barely move, except R-W's without the unequal words/objects
+      experiment. Random folds seem to have made generalization look easier.
 
 **Afterwards:**
 
@@ -512,9 +517,29 @@ whose models already share one set of parameters each.
 - In the raw responses, people's total correct varies about 4.7 times as much (median) as
   it would if everyone in a condition were alike. The six stochastic models give 0.9-2.0
   at their group fits (five conditions checked).
-- Pilot on Base, PA, FU, GnT and PbV: let the parameters vary across people, predict each
-  person's left-out condition from their others, and score their choices. Compare with a
-  baseline in which people differ only in overall accuracy.
+- **Questions.** Do people differ in degree (one model, different parameters) or in
+  strategy (different models)? Does a person's fit in one condition predict their choices
+  in the next?
+- **Models.** Start with FU, FUs, PbV and Pur; add Base, PA and GnT if it works. Compare
+  with a baseline in which people differ only in overall accuracy.
+- **Method.** Hierarchical: each person has their own parameters, drawn from a group
+  distribution. Don't fit one parameter distribution to the group averages: it would look
+  precise only because it assumes everyone is alike.
+  - Deterministic models (FU) give each choice a probability, so use the likelihood of
+    each person's choices and ordinary Bayesian estimation (MCMC or a grid).
+  - Sampling models (FUs, PbV, Pur) have no simple likelihood, because one simulated
+    learner's answers depend on each other through its history. Use approximate Bayesian
+    computation (ABC; Turner & Van Zandt, 2012, tutorial). Compare simulated and real
+    people on total correct and on which words they got right.
+  - Simulate once, reuse for everyone: run many learners per condition at each point of a
+    parameter grid and save their answers. The models have only 1-3 parameters. The grid
+    then serves every person, condition and left-out set.
+- **Checks, in order.** (1) Recover known parameters from simulated people, with as few
+  words as real people had. PbV may fail: its first parameter recovered at only r = .33
+  from group data. (2) For FU, check that ABC gives the same answer as the likelihood.
+  (3) Only then fit the real data.
+- **Success.** The model reproduces the spread in people's total correct, and predicts a
+  person's left-out condition better than the accuracy-only baseline.
 - About 500 people did two or more conditions.
 
 ---
