@@ -170,7 +170,7 @@ The package currently gets one sentence and a footnote.
       i.e. .77 of the ceiling.
     - A choice-level ceiling: leave-one-participant-out, plus the in-sample upper bound.
     - The most explainable error left is in freq369-3x3hiCD, freq369_39mx, 212 and 301.
-21. ❌ **Leave-one-experiment-out CV** alongside the random 5-fold. Conditions from the
+21. ➡️ **Now D8, see R4.8.** **Leave-one-experiment-out CV** alongside the random 5-fold. Conditions from the
     same paper share structure, so it's a stronger generalization test.
 22. ✅ **Choice-level evaluation** — `fits/v05/extras/choice_level.R` →
     `choice_level.{rds,md}` (2026-10-18; final v05 fits, all 924 items). It scores the
@@ -410,17 +410,114 @@ adds `xslControl(scoring = "per_learner")`.
 
 **Before submission (the numbers now in the paper are provisional until then):**
 
-36. ❌ **Refit on the corrected data.** XSLmodels PR #50 fixes conditions 204, 224 and
-    225, so every group and CV fit is out of date, deterministic models included. Settle
-    condition 215 first (XSLmodels issue #44), so this happens once. The per-learner refit
+36. ➡️ **Planned in R4.8.** **Refit on the corrected data.** XSLmodels PR #50 fixes conditions 204, 224 and
+    225, so every group and CV fit is out of date, deterministic models included. (Condition 215
+    is settled: see item 39.) The per-learner refit
     alone took about 54 h on 12 workers.
-37. ❌ **Search harder for the stochastic models.** The refit used 30 iterations and
+37. ➡️ **Planned in R4.8 (item 45).** **Search harder for the stochastic models.** The refit used 30 iterations and
     n_sim = 200. GnT and PbV have slightly higher group than CV SSE, and Pur's fold 2
     parameters differ from its other folds', so the searches may not have converged. RL's
     learning rate and FUs' B are at or near their upper bounds.
 38. ❌ **Redo the analyses that use these six models' old fits:** choice level (item 22),
     noise-ceiling table (item 20), and recovery (item 23; including PbV's unidentifiable
     alpha). Done 2026-12-29: generalization (Table 3) and the per-condition misfit text.
+
+### R4.8 The full refit: leave one experiment out (planned 2026-12-29)
+
+**D8, decided (George, 2026-12-29): cross-validate by leaving out one experiment at a
+time**, replacing the random 5-fold. This absorbs items 21, 36 and 37.
+
+**Why.** The 5-fold split was random over conditions, so related conditions sit on both
+sides of it. Five pairs of conditions have *identical* training sequences (211/215,
+212/216, 213/217, 214/218, and 1_max_temp_spat_cont_orig/4_no_spat_orig_max_tc), and all
+five are split across folds. Many conditions also share participants (201-204 are the same
+~25 people). Predicting a new experiment is the claim we want to test.
+
+**Folds.** Conditions go together if they share participants, share a training sequence,
+or belong to one design. Shared participants were found by matching answer sheets across
+the raw files. Proposed (8 folds, 47 conditions):
+
+| fold | conditions | n | why together |
+|---|---|---|---|
+| 1. Word-object probability | 201-204 | 4 | same people (x4) |
+| 2. Extra words, one-word trials | 206, 207, 221, 222 | 4 | same people (x7) |
+| 3. Unequal words and objects | 205, 211-220 | 11 | 211-214 and 215-218 share training; one design family |
+| 4. Frequency / contextual diversity | 223, 224, freq369 x4, cont_div6-12 | 7 | overlapping people (x9, x10, x12) |
+| 5. Frequency and contiguity, 4x4 | 2_x8, 3_x8, 1_max, 4_no_spat | 4 | same people (x8) |
+| 6. Temporal overlap | 1olap3tr, 1olap2tr, 2olap2tr | 3 | same people (x13) |
+| 7. Filtering | filt* | 12 | one design |
+| 8. 2x2 | 225, 301 | 2 | same trial type; participants unknown |
+
+**Confirmed (George, 2026-12-29).** The raw data don't say who took part in 205,
+211-220, 225 or 301, so folds 3 and 8 rest on design alone. Fold 2's 1x3 (222) also resembles
+fold 3's 211/215 (a different trial order, and as far as we can tell different people).
+
+**Reporting.**
+- CV SSE stays the headline: the same objective, with every condition scored once by a fit
+  that never saw its experiment.
+- Add each experiment's error (appendix), and the CV error averaged equally over
+  experiments. Folds 3 and 7 hold 23 of the 47 conditions and would otherwise dominate.
+- Bootstrap over experiments as well as conditions. With 8 experiments, expect wide
+  intervals: say which models are clearly separated and don't over-read adjacent ranks.
+- When a design is found in only one experiment (filtering), its fold tests extrapolation.
+  Say so.
+
+**Before starting:**
+
+39. ✅ **Condition 215 was tested 18AFC, as it is already scored** (George, 2026-12-29).
+    Kachergis & Yu (2013) say every condition was 18AFC, and their 1x3 row (n = 63, .52)
+    is 215 and 222 pooled. No data change is needed. Text corrected in the paper.
+    - Their 2x3 row (n = 55, .56) likewise pools 216 and 219.
+    - 211-214, 217, 218 and 220 are not in that paper: no row matches them. 211-214 stay
+      4AFC, since no word in them ever drew more than 3 different wrong answers.
+    - ❌ So the paper's "13 of the conditions were reported in Kachergis (2013)" should be
+      15 of our conditions (201-207, 215, 216, 219, 221-225), and the other 2xx conditions
+      need the right source.
+40. ✅ (2026-12-29) Merge XSLmodels PRs #52 (PbV on one-word trials; changes 211, 215, 221, 222) and
+    #53 (scoring with more words than objects; no effect on these data).
+41. ✅ Folds above confirmed (George, 2026-12-29).
+
+**The refit** (new directory, `fits/v07/`; v05 and v06 stay as the record):
+
+42. ✅ (pinned at 12202d0) Pin one library for *every* model, XSLmodels master after 39-40, instead of the
+    current mix of four. Use `xslControl(scoring = "per_learner")` for the six stochastic
+    models.
+43. ✅ `fits/v07/folds.R`: the table above as code. Stop if any condition is missing or
+    repeated, or if two conditions with identical training are in different folds.
+44. ✅ One refit script for all 23 models, based on `fits/v05/refit.R` and
+    `fits/v06/perlearner/refit_perlearner.R`, saving after every fold. Best of 3 searches
+    for deterministic models, as FU-P and TF needed.
+45. 🔄 Pilot the stochastic search on GnT and PbV before the long run (item 37;
+    `fits/v07/pilot_search.R`, started 2026-12-29). It compares, for the same number of
+    evaluations, the old setting with a smaller population and fixed simulation seeds.
+    The old search scored every try with fresh simulations, which rewards lucky draws:
+    PbV's reported best was .579 but .608 when simulated again.
+46. ❌ Run it. From the earlier logs, on 12 workers:
+    - Stochastic models: about 3.5 days with one search each (8 folds at ~8.5 h for all
+      six models, plus ~11 h for the group fits). A second search would double it.
+    - Deterministic models: under a day.
+
+**Afterwards:**
+
+47. ❌ Point `paper/load_fits.R` at v07, replacing its swaps. Update the text that says
+    5-fold, "80% of data" or "other four folds" (Method; Table 1 and 2 notes; appendix).
+48. ❌ Rerun what depends on the fits: Table 3, choice level, noise ceiling, recovery,
+    robustness, clusters, and the corpus table (PbV changes there too). PbV's Yurovsky &
+    Frank scores also change (one word per trial); those aren't in the paper.
+49. ❌ **Participant count.** "1,609 adult participants" (abstract) and "subjects
+    participated" (Method) add up the conditions' samples, but many people did several
+    conditions. At most about 780 different people took part. Report "1,609 participant
+    sessions" or the number of people once 205, 211-220, 225 and 301 are traced.
+
+**Separate, after the refit: individual differences (pilot).** Not needed for Table 1,
+whose models already share one set of parameters each.
+- In the raw responses, people's total correct varies about 4.7 times as much (median) as
+  it would if everyone in a condition were alike. The six stochastic models give 0.9-2.0
+  at their group fits (five conditions checked).
+- Pilot on Base, PA, FU, GnT and PbV: let the parameters vary across people, predict each
+  person's left-out condition from their others, and score their choices. Compare with a
+  baseline in which people differ only in overall accuracy.
+- About 500 people did two or more conditions.
 
 ---
 

@@ -33,3 +33,9 @@ fits/v06/*/*.log
 # stage 3 parameter-space sweep cache (61 MB; regenerate with
 # fits/v06/clusters/stage3_sweep.R)
 fits/v06/clusters/stage3_clouds/
+
+# v07 full refit (leave one experiment out): private library, run logs,
+# smoke tests
+fits/v07/Rlib/
+fits/v07/*.log
+fits/v07/smoke/
