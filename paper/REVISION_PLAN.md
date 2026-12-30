@@ -487,15 +487,13 @@ fold 3's 211/215 (a different trial order, and as far as we can tell different p
 44. ✅ One refit script for all 23 models, based on `fits/v05/refit.R` and
     `fits/v06/perlearner/refit_perlearner.R`, saving after every fold. Best of 3 searches
     for deterministic models, as FU-P and TF needed.
-45. 🔄 Pilot the stochastic search on GnT and PbV before the long run (item 37;
-    `fits/v07/pilot_search.R`, started 2026-12-29). It compares, for the same number of
-    evaluations, the old setting with a smaller population and fixed simulation seeds.
-    The old search scored every try with fresh simulations, which rewards lucky draws:
-    PbV's reported best was .579 but .608 when simulated again.
-46. ❌ Run it. From the earlier logs, on 12 workers:
-    - Stochastic models: about 3.5 days with one search each (8 folds at ~8.5 h for all
-      six models, plus ~11 h for the group fits). A second search would double it.
-    - Deterministic models: under a day.
+45. ✅ Pilot of the stochastic search on GnT and PbV (2026-12-30; `fits/v07/README.md`).
+    The old search was fine: a longer search, or fixed simulation seeds, reaches the same
+    error once re-scored (GnT .545-.549, PbV .598-.606). About 1,200 evaluations are
+    enough. Use two short searches from different starts, then re-score the finalists.
+    PbV's `alpha_increase` is poorly determined (.60 to .89 fit equally well).
+46. ❌ Run it. On 10 workers, from the logs: about 3.5 days for the six stochastic models
+    and up to a day for the deterministic ones.
 
 **Afterwards:**
 

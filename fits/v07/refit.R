@@ -20,15 +20,19 @@ args <- commandArgs(trailingOnly = TRUE)
 
 # ---- search settings ---------------------------------------------------------
 # Deterministic: v05's, best of 3 searches (one search left FU-P and TF in poor
-# basins). Stochastic: PROVISIONAL until the pilot (pilot_search.R) is read;
-# refit.R won't fit a stochastic model until STOCHASTIC_SETTLED is TRUE.
-STOCHASTIC_SETTLED <- FALSE
+# basins). Stochastic: from the pilot (README.md). Error stopped improving by
+# about 1,200 evaluations for the 2-parameter models, so NP is 20 per parameter
+# for 30 iterations, twice from different starts in case one ends in a poor
+# basin (the 3-parameter models weren't piloted); then each search's 6
+# finalists are re-scored. refit.R won't fit a stochastic model until
+# STOCHASTIC_SETTLED is TRUE.
+STOCHASTIC_SETTLED <- TRUE  # pilot read 2026-12-30
 SEARCH <- list(
   deterministic = list(NP = 100, itermax = 100, steptol = 100, restarts = 3, finalists = 1),
-  stochastic    = list(NP = 40,  itermax = 75,  steptol = 75,  restarts = 1, finalists = 6))
+  stochastic    = list(NP_per_par = 20, itermax = 30, steptol = 30, restarts = 2, finalists = 6))
 N_SIM <- 200; BLOCKS <- 10  # predictions average BLOCKS x N_SIM simulated learners
 if (SMOKE) {
-  SEARCH <- map(SEARCH, \(s) { s$NP <- 10; s$itermax <- 2; s$steptol <- 2; s$restarts <- 2; s$finalists <- 2; s })
+  SEARCH <- map(SEARCH, \(s) { s$NP_per_par <- NULL; s$NP <- 10; s$itermax <- 2; s$steptol <- 2; s$restarts <- 2; s$finalists <- 2; s })
   N_SIM <- 5; BLOCKS <- 2
 }
 
@@ -58,10 +62,12 @@ fit_job <- function(m, job, cl) {
   if (file.exists(file)) return(invisible(NULL))
   dir.create(dirname(file), showWarnings = FALSE)
   spec <- specs_v04[[m]]; set <- SEARCH[[if (spec$stochastic) "stochastic" else "deterministic"]]
+  if (is.null(set$NP)) set$NP <- set$NP_per_par * length(spec$lower)
   test_idx <- if (job == "group") integer(0) else folds[[job]]
   train <- if (length(test_idx)) data_all[-test_idx] else data_all
   seed <- 10000 + 100 * match(job, c("group", names(folds)))
   label <- paste(m, job); t0 <- Sys.time()
+  stamp(label, ": started")
   if (length(spec$lower) == 0) {
     par <- numeric(0); train_sse <- xsl_run(spec$constructor(par), train)$sse; searches <- finalists <- NULL
   } else {
@@ -120,8 +126,11 @@ if (!SMOKE && !STOCHASTIC_SETTLED && any(map_lgl(specs_v04[models], "stochastic"
 }
 cl <- start_workers(as.integer(Sys.getenv("N_WORKERS", "10")))
 stamp("v07 refit: XSLmodels ", substr(commit, 1, 7), ", ", length(cl), " workers, ", length(models), " models")
+jobs <- list_rbind(map(models, \(m) tibble(m = m, job = c("group", if (!m %in% GROUP_ONLY) names(folds)))))
+n_done <- \() sum(file.exists(file.path(FITS, jobs$m, paste0(jobs$job, ".rds"))))
+stamp(n_done(), " of ", nrow(jobs), " fits already done")
 for (m in models) for (job in c("group", if (!m %in% GROUP_ONLY) names(folds))) {
   tryCatch(fit_job(m, job, cl), error = \(e) stamp("FAILED ", m, " ", job, ": ", conditionMessage(e)))
 }
 parallel::stopCluster(cl)
-stamp("v07 refit: finished ", paste(models, collapse = ", "))
+stamp("v07 refit: ", n_done(), " of ", nrow(jobs), " fits done", if (n_done() < nrow(jobs)) "; run again to retry the rest")

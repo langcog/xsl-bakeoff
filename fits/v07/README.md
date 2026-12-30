@@ -33,5 +33,26 @@ What differs from v05/v06:
 
 ## Pilot
 
-Not finished. `refit.R` won't fit a stochastic model until the pilot has been
-read and `STOCHASTIC_SETTLED` is set.
+Finished 2026-12-30 (`pilot/`). GnT and PbV, all 47 conditions, about 3,000
+evaluations per run. Every result was re-scored on the same 10 x 200 new
+simulated learners (standard error about .002-.004):
+
+| | old search | fixed seed, run 1 | fixed seed, run 2 |
+|---|---|---|---|
+| GnT, error the search claimed | .523 | .522 | .513 |
+| GnT, re-scored | .547 | .548 | .549 |
+| GnT, best re-scored finalist | .546 | .545 | .546 |
+| PbV, error the search claimed | .574 | .569 | .573 |
+| PbV, re-scored | .603 | .606 | .604 |
+| PbV, best re-scored finalist | .598 | .598 | .600 |
+
+- **All three searches reach the same error.** Fixed seeds are no better than
+  fresh simulations, and claim just as much too low an error (.02-.04).
+- **Longer searches don't help.** After 1,200 evaluations the re-scored error
+  changes only within noise.
+- **Re-scoring the finalists helps a little** (.001-.008).
+- PbV's `alpha_increase` is poorly determined: .60 to .89 fit equally well.
+- Not tested: the 3-parameter models (FUs, Pur), nor RL and M2.
+
+Settings chosen: 20 candidates per parameter, 30 iterations, 2 searches from
+different starts, 6 finalists each.
